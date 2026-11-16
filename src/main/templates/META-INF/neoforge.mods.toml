@@ -40,7 +40,7 @@ authors="MornYi"
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-Demo test.Do not leak to public.
+A Demo test.Development
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.

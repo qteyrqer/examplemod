@@ -1,4 +1,4 @@
-# Wither Storm
+# MornYi's Wither Storm
 
 A NeoForge mod for Minecraft 26.3 that recreates the Wither Storm from *Minecraft: Story Mode* as a
 survival challenge boss.
@@ -6,7 +6,9 @@ survival challenge boss.
 > Status: **M0 / M1 complete** - project scaffold, storm entity skeleton, phase table, boss bar,
 > spawn egg and the `/witherstorm` command tree. Absorption, evolution, targeting, the Bowels
 > dimension and the command block boss fight are implemented in later milestones.
-
+## Requirements
+🚧🚧🚧🚧devloping🚧🚧🚧
+state: phase 0 done,now for the next phase 1
 ## Requirements
 
 | Tool | Version |

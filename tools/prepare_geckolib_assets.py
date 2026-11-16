@@ -60,6 +60,28 @@ def dedupe_bones(bones: list[dict]) -> tuple[list[dict], dict[str, list[str]]]:
     return bones, renamed
 
 
+def strip_unassigned_faces(geometry_definition: dict) -> int:
+    """Drop faces the exporter wrote without a texture region.
+
+    Blockbench writes ``"uv": [0, 0], "uv_size": [1, 1]`` for every face of a cube that has no UV
+    assigned. Those faces sample a single texel of the atlas and render as a flat, usually black quad -
+    on the command block planes they sit exactly on top of the real face and hide it. The previous
+    export simply omitted them, so removing them restores the intended look.
+    """
+    removed = 0
+    for bone in geometry_definition.get("bones", []):
+        for cube in bone.get("cubes", []):
+            faces = cube.get("uv")
+            if not faces:
+                continue
+            for name in [face for face, uv in faces.items()
+                         if tuple(uv.get("uv", ())) == (0, 0)
+                         and tuple(abs(v) for v in uv.get("uv_size", ())) == (1, 1)]:
+                del faces[name]
+                removed += 1
+    return removed
+
+
 def main(argv: list[str]) -> int:
     geo_path = Path(argv[1]) if len(argv) > 1 else DEFAULT_GEO
     animation_path = Path(argv[2]) if len(argv) > 2 else DEFAULT_ANIMATION
@@ -76,6 +98,7 @@ def main(argv: list[str]) -> int:
     geometry["description"]["identifier"] = "geometry.wither_storm"
 
     bones, renamed = dedupe_bones(geometry["bones"])
+    stripped = strip_unassigned_faces(geometry)
 
     names = [bone["name"] for bone in bones]
     duplicates = [name for name, count in Counter(names).items() if count > 1]
@@ -98,6 +121,7 @@ def main(argv: list[str]) -> int:
 
     print(f"bones: {len(bones)} (was {len(set(renamed))} unique names, {sum(len(v) - 1 for v in renamed.values())} renamed)")
     print(f"cubes: {sum(len(bone.get('cubes', [])) for bone in bones)}")
+    print(f"unassigned faces stripped: {stripped}")
     print(f"wrote {MODEL_OUT.relative_to(ROOT)}")
     print(f"wrote {ANIMATION_OUT.relative_to(ROOT)}")
     return 0

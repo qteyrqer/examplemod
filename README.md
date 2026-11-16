@@ -156,6 +156,9 @@ re-export with:
 
 ```bash
 python tools/prepare_geckolib_assets.py   # models/phase0 -> geckolib models + animations
+                                          # (also strips the "uv [0,0], size 1x1" faces Blockbench
+                                          #  writes for cubes with no UV assigned - they render as
+                                          #  flat black quads over the command block)
 python tools/command_block_anim.py        # cb_final.png -> base texture + 16 command block frames
 python tools/energy_armor_texture.py      # vanilla wither_armor.png -> 128x128 swirl layer
 python tools/armorize_texture.py --force  # optional: fallback blue armour from the base texture

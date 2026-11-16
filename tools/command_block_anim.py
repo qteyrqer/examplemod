@@ -26,7 +26,10 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 TEXTURE_DIR = ROOT / "src" / "main" / "resources" / "assets" / "witherstorm" / "textures" / "entity"
 BASE = TEXTURE_DIR / "wither_storm.png"
-STRIP = ROOT.parent / "models" / "phase0" / "cb_final.png"
+# The modelling folder names the strip after its contents; older exports called it cb_final.png.
+STRIP = ROOT.parent / "models" / "phase0" / "atlas_cbclean.png"
+if not STRIP.exists():
+    STRIP = ROOT.parent / "models" / "phase0" / "cb_final.png"
 
 # The blue "wither armour" variant ships the same 4 frame command block loop painted into its own strip,
 # so the chest keeps breathing while the storm materialises.

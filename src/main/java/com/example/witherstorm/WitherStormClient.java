@@ -1,5 +1,7 @@
 package com.example.witherstorm;
 
+import com.example.witherstorm.client.render.StormDebrisRenderer;
+import com.example.witherstorm.client.render.StormSkullRenderer;
 import com.example.witherstorm.client.render.WitherStormRenderer;
 import com.example.witherstorm.config.ClientConfig;
 import com.example.witherstorm.registry.ModEntities;
@@ -28,5 +30,7 @@ public final class WitherStormClient {
     @SubscribeEvent
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.WITHER_STORM.get(), WitherStormRenderer::new);
+        event.registerEntityRenderer(ModEntities.STORM_SKULL.get(), StormSkullRenderer::new);
+        event.registerEntityRenderer(ModEntities.STORM_DEBRIS.get(), StormDebrisRenderer::new);
     }
 }

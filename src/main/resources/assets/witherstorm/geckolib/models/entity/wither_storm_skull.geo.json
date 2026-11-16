@@ -1,0 +1,269 @@
+{
+	"format_version": "1.21.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.wither_storm_skull",
+				"texture_width": 64,
+				"texture_height": 64,
+				"visible_bounds_width": 3,
+				"visible_bounds_height": 2.5,
+				"visible_bounds_offset": [
+					0,
+					0.75,
+					0
+				]
+			},
+			"bones": [
+				{
+					"name": "storm_skull_orientation",
+					"pivot": [
+						0,
+						0,
+						0
+					],
+					"rotation": [
+						0,
+						180,
+						0
+					]
+				},
+				{
+					"name": "Sketchfab_model",
+					"pivot": [
+						0,
+						-4,
+						-4
+					],
+					"parent": "storm_skull_orientation"
+				},
+				{
+					"name": "root",
+					"parent": "Sketchfab_model",
+					"pivot": [
+						0,
+						-4,
+						-4
+					]
+				},
+				{
+					"name": "GLTF_SceneRootNode",
+					"parent": "root",
+					"pivot": [
+						0,
+						-4,
+						-4
+					]
+				},
+				{
+					"name": "_3",
+					"parent": "GLTF_SceneRootNode",
+					"pivot": [
+						0,
+						-4,
+						-4
+					]
+				},
+				{
+					"name": "body_2",
+					"parent": "_3",
+					"pivot": [
+						0,
+						0,
+						-4
+					]
+				},
+				{
+					"name": "body_0",
+					"parent": "body_2",
+					"pivot": [
+						0,
+						-4,
+						-4
+					]
+				},
+				{
+					"name": "Object_6",
+					"parent": "body_0",
+					"pivot": [
+						0,
+						-4,
+						-4
+					],
+					"cubes": [
+						{
+							"origin": [
+								-4,
+								-4,
+								-8
+							],
+							"size": [
+								8,
+								8,
+								8
+							],
+							"pivot": [
+								0,
+								0,
+								-4
+							],
+							"rotation": [
+								180,
+								0,
+								-180
+							],
+							"uv": {
+								"north": {
+									"uv": [
+										48.01563,
+										16.01563
+									],
+									"uv_size": [
+										15.96875,
+										15.96875
+									]
+								},
+								"east": {
+									"uv": [
+										32.01563,
+										16.01563
+									],
+									"uv_size": [
+										15.96875,
+										15.96875
+									]
+								},
+								"south": {
+									"uv": [
+										16.01563,
+										16.01563
+									],
+									"uv_size": [
+										15.96875,
+										15.96875
+									]
+								},
+								"west": {
+									"uv": [
+										0.01563,
+										16.01563
+									],
+									"uv_size": [
+										15.96875,
+										15.96875
+									]
+								},
+								"up": {
+									"uv": [
+										31.98438,
+										15.98438
+									],
+									"uv_size": [
+										-15.96875,
+										-15.96875
+									]
+								},
+								"down": {
+									"uv": [
+										47.98438,
+										0.01563
+									],
+									"uv_size": [
+										-15.96875,
+										15.96875
+									]
+								}
+							}
+						}
+					]
+				},
+				{
+					"name": "body_1",
+					"parent": "body_2",
+					"pivot": [
+						0,
+						-4,
+						-4
+					]
+				},
+				{
+					"name": "Object_8",
+					"parent": "body_1",
+					"pivot": [
+						0,
+						-4,
+						-4
+					],
+					"cubes": [
+						{
+							"origin": [
+								-4,
+								-4,
+								0
+							],
+							"size": [
+								8,
+								8,
+								8
+							],
+							"pivot": [
+								0,
+								0,
+								4
+							],
+							"rotation": [
+								180,
+								0,
+								-180
+							],
+							"uv": {
+								"east": {
+									"uv": [
+										32.01563,
+										64
+									],
+									"uv_size": [
+										15.98437,
+										-16
+									],
+									"uv_rotation": 270
+								},
+								"west": {
+									"uv": [
+										0.01563,
+										48.01563
+									],
+									"uv_size": [
+										15.96875,
+										15.96875
+									],
+									"uv_rotation": 270
+								},
+								"up": {
+									"uv": [
+										31.98438,
+										47.98438
+									],
+									"uv_size": [
+										-15.96875,
+										-15.96875
+									]
+								},
+								"down": {
+									"uv": [
+										47.98438,
+										32.01563
+									],
+									"uv_size": [
+										-15.96875,
+										15.96875
+									]
+								}
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

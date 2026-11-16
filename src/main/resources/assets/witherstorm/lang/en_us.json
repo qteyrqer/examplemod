@@ -1,5 +1,6 @@
 {
   "entity.witherstorm.wither_storm": "Wither Storm",
+  "entity.witherstorm.storm_skull": "Wither Storm Skull",
   "item.witherstorm.wither_storm_spawn_egg": "Wither Storm Spawn Egg",
   "attribute.witherstorm.evolution_rate": "Evolution Rate",
 

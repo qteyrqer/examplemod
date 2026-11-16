@@ -21,20 +21,21 @@ public final class CommonConfig {
         .defineInRange("evolutionRateDefault", 1.0D, 0.1D, 10.0D);
 
     public static final ModConfigSpec.IntValue ABSORB_BLOCK_BUDGET = BUILDER
-        .comment("Maximum number of blocks the storm may absorb per absorption scan.")
-        .defineInRange("absorbBlockBudget", 8, 1, 1024);
+        .comment("Maximum number of blocks the storm may absorb per absorption scan.",
+            "The default tears terrain apart the way the Story Mode storm does; lower it for a slower boss.")
+        .defineInRange("absorbBlockBudget", 64, 1, 1024);
 
     public static final ModConfigSpec.IntValue ABSORB_SCAN_INTERVAL = BUILDER
-        .comment("Ticks between absorption scans. Higher values cost less CPU but eat slower.")
-        .defineInRange("absorbScanInterval", 20, 1, 200);
+        .comment("Ticks between absorption scans. 10 means twice a second; higher costs less CPU but eats slower.")
+        .defineInRange("absorbScanInterval", 10, 1, 200);
 
     public static final ModConfigSpec.IntValue TRACTOR_BEAM_RANGE = BUILDER
         .comment("Range in blocks of a single tractor beam.")
         .defineInRange("tractorBeamRange", 24, 4, 96);
 
     public static final ModConfigSpec.IntValue MAX_ACTIVE_CLUSTERS = BUILDER
-        .comment("Maximum number of flying block clusters a single storm may have at once.")
-        .defineInRange("maxActiveBlockClusters", 32, 0, 256);
+        .comment("Maximum number of blocks flying into the storm at once. 0 disables the visual effect.")
+        .defineInRange("maxActiveBlockClusters", 48, 0, 256);
 
     public static final ModConfigSpec.BooleanValue SKY_DARKENING = BUILDER
         .comment("Darken the sky around the Wither Storm according to its phase.")

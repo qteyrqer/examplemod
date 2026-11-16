@@ -77,6 +77,9 @@ public final class StormSelftest {
         long massBefore = storm.getMass();
         storm.absorbSurroundings(level);
         check(failures, "absorbing blocks increases mass", storm.getMass() > massBefore);
+        check(failures, "absorbing throws the blocks into the air",
+            !level.getEntitiesOfClass(com.example.witherstorm.entity.StormDebrisEntity.class,
+                new net.minecraft.world.phys.AABB(base).inflate(24.0D)).isEmpty());
 
         // Vanilla Wither: it cannot attack while materialising.
         var bait = net.minecraft.world.entity.EntityTypes.PIG.create(level, EntitySpawnReason.COMMAND);
@@ -89,6 +92,20 @@ public final class StormSelftest {
                 level.getEntitiesOfClass(net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull.class,
                     new net.minecraft.world.phys.AABB(base).inflate(24.0D)).isEmpty());
             storm.setInvulnerableTicks(0);
+
+            // Once materialised it fires the mod's own skull projectiles, at the vanilla wither skull size.
+            storm.performRangedAttack(bait, 1.0F);
+            List<com.example.witherstorm.entity.StormSkullEntity> skulls = level.getEntitiesOfClass(
+                com.example.witherstorm.entity.StormSkullEntity.class,
+                new net.minecraft.world.phys.AABB(base).inflate(24.0D));
+            check(failures, "the storm fires its own skull projectiles", !skulls.isEmpty());
+            check(failures, "fired skulls use the vanilla wither skull size",
+                !skulls.isEmpty()
+                    && Math.abs(skulls.getFirst().getBoundingBox().getXsize()
+                        - com.example.witherstorm.entity.StormSkullEntity.SIZE) < 1.0E-3D
+                    && Math.abs(skulls.getFirst().getBoundingBox().getYsize()
+                        - com.example.witherstorm.entity.StormSkullEntity.SIZE) < 1.0E-3D);
+            skulls.forEach(net.minecraft.world.entity.Entity::discard);
             bait.discard();
         }
 

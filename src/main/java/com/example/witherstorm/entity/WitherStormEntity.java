@@ -52,12 +52,12 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.WindCharge;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 
@@ -115,7 +115,6 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
 
     private static final int SPAWN_INVULNERABLE_TICKS = 220;
     private static final int SKULL_ATTACK_INTERVAL = 40;
-
     private static final TargetingConditions.Selector STORM_TARGET_SELECTOR = (target, level) ->
         target.isAttackable() && !target.is(EntityTypeTags.WITHER_FRIENDS) && !(target instanceof WitherStormEntity);
 
@@ -451,6 +450,21 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
         }
     }
 
+    /** Where eaten blocks disappear: the command block in the storm's chest. */
+    public Vec3 getChestPosition() {
+        return new Vec3(this.getX(), this.getY() + this.getBbHeight() * 0.45D, this.getZ());
+    }
+
+    /**
+     * Replaces an eaten block with a flying block entity, like the Story Mode storm ripping blocks out
+     * of the ground and dragging them into its command block. The terrain block is already gone, so this
+     * is presentation only; the mass was awarded when the block was removed. Callers enforce the
+     * {@code maxActiveBlockClusters} budget.
+     */
+    private void spawnAbsorbDebris(ServerLevel level, BlockPos pos, BlockState state) {
+        level.addFreshEntity(new StormDebrisEntity(level, this, pos, state));
+    }
+
     @Override
     protected void customServerAiStep(ServerLevel level) {
         int invulnerable = this.getInvulnerableTicks();
@@ -567,16 +581,26 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
         }
 
         int budget = Math.max(1, CommonConfig.ABSORB_BLOCK_BUDGET.get());
-        double radius = 1.5D + this.getStormScale() * 1.2D;
+        // The storm reaches further the bigger it gets, up to the configured tractor beam range.
+        double radius = Mth.clamp(2.0D + this.getStormScale() * 2.0D, 2.0D, CommonConfig.TRACTOR_BEAM_RANGE.get());
         double radiusSq = radius * radius;
         int r = Mth.ceil(radius);
         BlockPos center = this.blockPosition();
         int absorbed = 0;
+        int attempts = budget * 6 + r * 8;
+        // Count the flying blocks once per scan instead of once per eaten block.
+        int debrisBudget = Math.max(0, CommonConfig.MAX_ACTIVE_CLUSTERS.get());
+        if (debrisBudget > 0) {
+            debrisBudget -= level.getEntitiesOfClass(
+                StormDebrisEntity.class, AABB.ofSize(this.position(), 96.0D, 96.0D, 96.0D)).size();
+        }
 
-        for (int attempt = 0; attempt < budget * 6 && absorbed < budget; attempt++) {
+        for (int attempt = 0; attempt < attempts && absorbed < budget; attempt++) {
+            // Terrain is almost always below the storm, so bias the samples downwards to keep the
+            // appetite up while it hovers: y spans [-r, r/3] instead of [-r, r].
             BlockPos pos = center.offset(
                 this.random.nextInt(r * 2 + 1) - r,
-                this.random.nextInt(r * 2 + 1) - r,
+                this.random.nextInt(r + r / 3 + 1) - r,
                 this.random.nextInt(r * 2 + 1) - r
             );
             if (pos.distSqr(center) > radiusSq) {
@@ -591,6 +615,10 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
             }
             if (level.removeBlock(pos, false)) {
                 absorbed++;
+                if (debrisBudget > 0) {
+                    this.spawnAbsorbDebris(level, pos, state);
+                    debrisBudget--;
+                }
                 if (absorbed % 4 == 0) {
                     level.sendParticles(
                         ParticleTypes.LARGE_SMOKE,
@@ -629,13 +657,11 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
         Vec3 origin = this.getHeadPosition(head);
         Vec3 direction = new Vec3(tx - origin.x, ty - origin.y, tz - origin.z).normalize();
 
-        WitherSkull skull = new WitherSkull(this.level(), this, direction);
-        skull.setOwner(this);
+        StormSkullEntity skull = new StormSkullEntity(this.level(), this, origin, direction);
         // Vanilla: only the main head has a 0.1% chance of firing the blue, block breaking skull.
         if (head == 0 && this.random.nextFloat() < 0.001F) {
             skull.setDangerous(true);
         }
-        skull.setPos(origin.x, origin.y, origin.z);
         this.level().addFreshEntity(skull);
         this.triggerAnim(CONTROLLER_ACTION, "attack");
     }

@@ -192,6 +192,52 @@ The storm follows the vanilla Wither's combat loop:
 
 ![Three heads aiming at separate targets](docs/preview-head-aim.png)
 
+## Absorbing terrain
+
+The storm does not just delete terrain - like the Story Mode Wither Storm it **tears blocks out of the
+ground and pulls them into the command block in its chest**, and it eats a lot of it:
+
+* `absorbSurroundings` looks for destructible blocks within `2.0 + 2.0 * phase scale` blocks (capped by
+  `tractorBeamRange`) and eats up to `absorbBlockBudget` blocks **per scan**, `absorbScanInterval` ticks
+  apart. The defaults (64 blocks every 10 ticks) tear a crater in seconds; lower them for a slower boss.
+* Samples are biased towards the ground (y spans `[-radius, radius/3]`) so a hovering storm keeps finding
+  terrain instead of air.
+* Every eaten block is replaced by a `storm_debris` entity (`StormDebrisEntity`): it pops out of the
+  ground, spins, trails smoke, accelerates towards `getChestPosition()` and is consumed with a puff.
+  The entity draws the original block through vanilla's moving-block pipeline, so dirt, stone, wood and
+  everything else keep their real model, tint and lighting.
+* Simultaneous debris is capped by `maxActiveBlockClusters` (default 48, `0` disables the effect). Once
+  the cap is reached the storm keeps eating, it just stops spawning visible blocks.
+* The debris drives itself and discards itself if the storm dies, is unloaded, or after 5 seconds, so
+  nothing is ever left floating.
+
+Eating also raises the storm's mass, which drives the phase table - the wider the crater, the faster it
+evolves.
+
+## Skull volleys
+
+The heads no longer fire the vanilla wither skull sprite. `StormSkullEntity` extends the vanilla
+`WitherSkull`, so damage, the wither effect, the impact explosion, the blue 0.1% block breaking
+variant and the impact handling are unchanged, but it is drawn with the authored skull geometry and
+an animated fire plume.
+
+Its size is the vanilla wither skull's at every phase: the authored skull cube is 8 x 8 x 8 model
+units (0.5 blocks, the same as vanilla's `SkullModel` head), the hitbox is the vanilla 0.3125, and
+the model is centred on the entity origin so it flies on the projectile's axis. The flame plume the
+model carries behind the skull is purely visual; it does not enlarge the hitbox.
+
+The flames are the 32 frame, frametime 1 strip from the modelling folder. Vanilla cannot animate a
+texture that is not in a texture atlas, so - exactly like the command block - the strip is baked into
+one PNG per frame and `StormSkullGeoModel` swaps the texture once per tick (20 fps). Regenerate the
+geometry, the animation stub and all 32 frames with:
+
+```bash
+python tools/prepare_skull_assets.py
+```
+
+A short flame (or soul flame, for the block breaking variant) particle trail is drawn client side on
+top of the vanilla smoke trail.
+
 ## Assets
 
 Entity and item textures are generated procedurally by `tools/generate_textures.py` so the repository

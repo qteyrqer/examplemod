@@ -24,8 +24,8 @@ ASSET_ROOT = ROOT / "src" / "main" / "resources" / "assets" / "witherstorm" / "g
 MODEL_OUT = ASSET_ROOT / "models" / "entity" / "wither_storm.geo.json"
 ANIMATION_OUT = ASSET_ROOT / "animations" / "entity" / "wither_storm.animation.json"
 
-DEFAULT_GEO = Path.home() / "Downloads" / "新建文件夹" / "wither_storm_final.geo.json"
-DEFAULT_ANIMATION = Path.home() / "Downloads" / "新建文件夹" / "model.animation.json"
+DEFAULT_GEO = ROOT.parent / "models" / "phase0" / "wither_storm_final.geo.json"
+DEFAULT_ANIMATION = ROOT.parent / "models" / "phase0" / "model.animation.json"
 
 
 def dedupe_bones(bones: list[dict]) -> tuple[list[dict], dict[str, list[str]]]:

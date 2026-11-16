@@ -30,6 +30,8 @@ public class WitherStormRenderer extends GeoEntityRenderer<WitherStormEntity, Li
     public WitherStormRenderer(EntityRendererProvider.Context context) {
         super(context, new WitherStormGeoModel());
         this.withScale(StormPhase.MODEL_SCALE);
+        // Vanilla wither: the energy armour shell crawls over the body once it is powered (<= half health).
+        this.withRenderLayer(new StormArmorLayer(this));
     }
 
     @Override

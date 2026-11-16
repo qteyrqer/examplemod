@@ -59,6 +59,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import net.neoforged.neoforge.event.EventHooks;
 
 import java.util.EnumSet;
@@ -112,6 +113,10 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
     public static final byte FLAG_FORMIDIBOMBABLE = 1 << 2;
     public static final byte FLAG_BOWELS_OPEN = 1 << 3;
     public static final byte FLAG_DISTRACTED = 1 << 4;
+
+    /** How far the side heads may turn away from the body before they would show their flat backs. */
+    private static final float SIDE_HEAD_YAW_LIMIT = 60.0F;
+    private static final float SIDE_HEAD_PITCH_LIMIT = 40.0F;
 
     private static final int SPAWN_INVULNERABLE_TICKS = 220;
     private static final int SKULL_ATTACK_INTERVAL = 40;
@@ -407,13 +412,16 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
             this.headYRotO[i] = this.headYRot[i];
             this.headXRotO[i] = this.headXRot[i];
         }
-        // Each head aims independently at its own synced target, like the vanilla Wither.
-        for (int i = 0; i < HEAD_COUNT; i++) {
+        // Vanilla Wither: the centre head simply follows the mob's look direction - the AI points that at
+        // its target, and LivingEntity clamps it to +-75 degrees from the body - while the two side heads
+        // aim at their own synced targets and fall back to the body direction when they have none.
+        // The look direction is already smoothed by the look control, so it is copied straight over.
+        this.headYRot[0] = this.yHeadRot;
+        this.headXRot[0] = this.getXRot();
+
+        for (int i = 1; i < HEAD_COUNT; i++) {
             int headTargetId = this.getHeadTarget(i);
             Entity headTarget = headTargetId > 0 ? this.level().getEntity(headTargetId) : null;
-            if (headTarget == null && i == 0) {
-                headTarget = target;
-            }
             if (headTarget != null) {
                 Vec3 head = this.getHeadPosition(i);
                 double dx = headTarget.getX() - head.x;
@@ -422,11 +430,16 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
                 double horizontal = Math.sqrt(dx * dx + dz * dz);
                 float yRot = (float) (Mth.atan2(dz, dx) * 180.0F / (float) Math.PI) - 90.0F;
                 float xRot = (float) (-(Mth.atan2(dy, horizontal) * 180.0F / (float) Math.PI));
-                this.headYRot[i] = this.rotlerp(this.headYRot[i], yRot, i == 0 ? 10.0F : 20.0F);
-                this.headXRot[i] = this.rotlerp(this.headXRot[i], xRot, 40.0F);
+                // The side skulls are flat compared to the vanilla wither's cubes, so a full turn shows
+                // their back plane as a black slab. Keep them within a believable neck range instead.
+                float relativeYaw = Mth.clamp(Mth.wrapDegrees(yRot - this.yBodyRot),
+                    -SIDE_HEAD_YAW_LIMIT, SIDE_HEAD_YAW_LIMIT);
+                this.headYRot[i] = this.rotlerp(this.headYRot[i], this.yBodyRot + relativeYaw, 10.0F);
+                this.headXRot[i] = this.rotlerp(this.headXRot[i],
+                    Mth.clamp(xRot, -SIDE_HEAD_PITCH_LIMIT, SIDE_HEAD_PITCH_LIMIT), 40.0F);
             } else {
+                // Vanilla only eases the yaw back to the body and leaves the pitch where it was.
                 this.headYRot[i] = this.rotlerp(this.headYRot[i], this.yBodyRot, 10.0F);
-                this.headXRot[i] = this.rotlerp(this.headXRot[i], 0.0F, 10.0F);
             }
         }
 
@@ -575,9 +588,9 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
      *
      * <p>Public so the headless self test can exercise it without waiting for the AI loop.</p>
      */
-    public void absorbSurroundings(ServerLevel level) {
+    public int absorbSurroundings(ServerLevel level) {
         if (!ServerConfig.ABSORB_BLOCKS.get() || !EventHooks.canEntityGrief(level, this)) {
-            return;
+            return 0;
         }
 
         int budget = Math.max(1, CommonConfig.ABSORB_BLOCK_BUDGET.get());
@@ -633,6 +646,7 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
             this.setMass(this.getMass() + absorbed);
             level.playSound(null, this.blockPosition(), SoundEvents.WITHER_AMBIENT, this.getSoundSource(), 1.0F, 0.6F);
         }
+        return absorbed;
     }
 
     @Override
@@ -648,9 +662,16 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
         this.fireSkull(head, target.getX(), target.getY() + target.getEyeHeight() * 0.5D, target.getZ());
     }
 
-    private void fireSkull(int head, double tx, double ty, double tz) {
+    /**
+     * Fires a skull from the given head at a point.
+     *
+     * @return the projectile that was spawned, or {@code null} while materialising or when the storm is
+     *         silent - exposed so the headless self test can assert on the projectile without relying on
+     *         the level's entity index being live yet
+     */
+    public @Nullable StormSkullEntity fireSkull(int head, double tx, double ty, double tz) {
         if (this.isSilent() || this.getInvulnerableTicks() > 0) {
-            return;
+            return null;
         }
         this.level().levelEvent(null, 1024, this.blockPosition(), 0);
 
@@ -664,6 +685,7 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
         }
         this.level().addFreshEntity(skull);
         this.triggerAnim(CONTROLLER_ACTION, "attack");
+        return skull;
     }
 
     /** Vanilla Wither behaviour: the boss is inert while it materialises. */
@@ -706,15 +728,24 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
     }
 
     /**
-     * World position of a head, derived from the authored model layout (head pivots at +-0.56 blocks,
-     * 1.08 blocks up) scaled by {@link StormPhase#MODEL_SCALE}, so skulls leave the actual heads.
+     * World position of a head, taken straight from the authored head bones so skulls and head smoke
+     * leave the actual skulls: {@code head1} sits at (0, 17.25, 2.75), {@code head2} at (-9, 15, 3.25)
+     * and {@code head3} at (9, 17.25, 2.5) model units. The model is authored facing -Z, so its +X is the
+     * entity's right and its +Z points behind the storm.
      */
     public Vec3 getHeadPosition(int index) {
-        double scale = this.getStormScale() * StormPhase.MODEL_SCALE;
-        double y = this.getY() + 1.18D * scale;
-        if (index <= 0) {
-            return new Vec3(this.getX(), y, this.getZ());
-        }
+        double units = this.getStormScale() * StormPhase.MODEL_SCALE / 16.0D;
+        double modelX = switch (index) {
+            case 1 -> -9.0D;
+            case 2 -> 9.0D;
+            default -> 0.0D;
+        };
+        double modelY = index == 1 ? 15.0D : 17.25D;
+        double modelZ = switch (index) {
+            case 1 -> 3.25D;
+            case 2 -> 2.5D;
+            default -> 2.75D;
+        };
 
         float yawRad = this.yBodyRot * Mth.DEG_TO_RAD;
         double forwardX = -Mth.sin(yawRad);
@@ -722,14 +753,10 @@ public class WitherStormEntity extends Monster implements RangedAttackMob, GeoEn
         double rightX = -Mth.cos(yawRad);
         double rightZ = -Mth.sin(yawRad);
 
-        double side = index == 1 ? -1.0D : 1.0D;
-        double spread = 0.62D * scale;
-        double front = 0.20D * scale;
-
         return new Vec3(
-            this.getX() + rightX * side * spread + forwardX * front,
-            y,
-            this.getZ() + rightZ * side * spread + forwardZ * front
+            this.getX() + (rightX * modelX - forwardX * modelZ) * units,
+            this.getY() + modelY * units,
+            this.getZ() + (rightZ * modelX - forwardZ * modelZ) * units
         );
     }
 

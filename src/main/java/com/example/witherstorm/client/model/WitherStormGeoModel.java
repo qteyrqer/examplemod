@@ -33,11 +33,9 @@ public class WitherStormGeoModel extends GeoModel<WitherStormEntity> {
         "textures/entity/wither_storm.png"
     );
 
-    /** Blue "wither armour" variant shown while the storm materialises. */
-    public static final Identifier INVULNERABLE_TEXTURE = Identifier.fromNamespaceAndPath(
-        WitherStormMod.MOD_ID,
-        "textures/entity/wither_storm_invulnerable.png"
-    );
+    /** Whether the storm is at or below half health, which drives the vanilla style energy armour layer. */
+    public static final DataTicket<Boolean> POWERED =
+        DataTicket.create("witherstorm:powered", Boolean.class);
 
     /** Remaining spawn invulnerability ticks, captured so the texture getter can flicker like vanilla. */
     public static final DataTicket<Integer> INVULNERABLE_TICKS =
@@ -56,29 +54,36 @@ public class WitherStormGeoModel extends GeoModel<WitherStormEntity> {
         return MODEL;
     }
 
-    /** Command block frames baked by tools/command_block_anim.py (vanilla 40 tick loop, 16 samples). */
+    /** Command block frames baked by tools/command_block_anim.py (4 authored frames -> 16 samples over 40 ticks). */
     private static final int CB_SAMPLES = 16;
     private static final float CB_LOOP_TICKS = 40.0F;
 
     @Override
     public Identifier getTextureResource(GeoRenderState renderState) {
-        Integer invulnerable = renderState.getGeckolibData(INVULNERABLE_TICKS);
-        if (invulnerable != null && invulnerable > 0) {
-            // Vanilla Wither: solid blue while far from done, then flicker every 5 ticks.
-            boolean armour = invulnerable > 80 || invulnerable / 5 % 2 != 1;
-            return armour ? INVULNERABLE_TEXTURE : TEXTURE;
-        }
-        // Vanilla command block: the nine buttons breathe on a four frame, 40 tick loop.
+        // Vanilla command block: the nine buttons breathe on a four frame, 40 tick loop. The armour
+        // variant carries its own baked loop, so the chest keeps moving while the storm materialises.
         float age = renderState instanceof net.minecraft.client.renderer.entity.state.EntityRenderState state
             ? state.ageInTicks
             : 0.0F;
         int frame = (int) ((age % CB_LOOP_TICKS) / CB_LOOP_TICKS * CB_SAMPLES) % CB_SAMPLES;
+
+        Integer invulnerable = renderState.getGeckolibData(INVULNERABLE_TICKS);
+        if (invulnerable != null && invulnerable > 0) {
+            // Vanilla Wither: solid blue while far from done, then flicker every 5 ticks.
+            boolean armour = invulnerable > 80 || invulnerable / 5 % 2 != 1;
+            return armour ? invulnerableFrame(frame) : commandBlockFrame(frame);
+        }
         return commandBlockFrame(frame);
     }
 
     private static Identifier commandBlockFrame(int frame) {
         return Identifier.fromNamespaceAndPath(WitherStormMod.MOD_ID,
             "textures/entity/wither_storm_cb_" + frame + ".png");
+    }
+
+    private static Identifier invulnerableFrame(int frame) {
+        return Identifier.fromNamespaceAndPath(WitherStormMod.MOD_ID,
+            "textures/entity/wither_storm_invulnerable_" + frame + ".png");
     }
 
     @Override
@@ -99,5 +104,6 @@ public class WitherStormGeoModel extends GeoModel<WitherStormEntity> {
         }
         renderState.addGeckolibData(HEAD_ROTATIONS, data);
         renderState.addGeckolibData(INVULNERABLE_TICKS, animatable.getInvulnerableTicks());
+        renderState.addGeckolibData(POWERED, animatable.isPowered());
     }
 }

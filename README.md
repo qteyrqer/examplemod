@@ -138,17 +138,28 @@ of that through `LivingEntityRenderState.scale`, driven by `StormPhase.scale()`.
 
 ## Command Block
 
-The command block embedded in the chest plays the **vanilla command block animation**, so its nine
-buttons breathe exactly like a real command block in the world.
+The command block embedded in the chest pulses: the model export ships the animation already painted
+into four 128x128 frames (`models/phase0/cb_final.png`, a 128x512 strip), the same 4 frame,
+`frametime: 10`, `interpolate: true` loop the vanilla command block uses.
 
 ![Four sampled frames of the button pulse](docs/preview-command-block.png)
 
-The vanilla front face is a 16x64 strip - four 16x16 frames at `frametime: 10` with
-`interpolate: true` - and the model's command block face is also 16x16 with the buttons on the same
-relative grid. `tools/command_block_anim.py` copies those frames into the model texture, samples the
-loop at 16 steps (baking in the interpolation that texture swapping cannot do) and writes
-`wither_storm_cb_<n>.png`. `WitherStormGeoModel.getTextureResource` walks the 16 samples over the
-40 tick loop, so the chest block pulses in sync with the vanilla animation.
+Vanilla cannot animate a texture that is not in a texture atlas, so `tools/command_block_anim.py`
+blends the four keyframes into 16 whole-model PNGs (`wither_storm_cb_<n>.png`) and writes frame 0 as
+the resting `wither_storm.png`. `WitherStormGeoModel.getTextureResource` walks those 16 samples over
+the 40 tick loop, so the chest block breathes smoothly instead of stepping once per keyframe.
+
+The blue "wither armour" variant ships as its own 4 frame strip (`models/phase0/wither_storm_invulnerable.png`),
+so it is baked exactly like the normal texture: `wither_storm_invulnerable.png` is frame 0 and
+`wither_storm_invulnerable_0..15.png` are the interpolated loop. Regenerate everything after a model
+re-export with:
+
+```bash
+python tools/prepare_geckolib_assets.py   # models/phase0 -> geckolib models + animations
+python tools/command_block_anim.py        # cb_final.png -> base texture + 16 command block frames
+python tools/energy_armor_texture.py      # vanilla wither_armor.png -> 128x128 swirl layer
+python tools/armorize_texture.py --force  # optional: fallback blue armour from the base texture
+```
 
 ## Combat AI
 
@@ -165,9 +176,14 @@ beams.
 
 The storm follows the vanilla Wither's combat loop:
 
-* **Three independent heads.** Each head has its own synced target id (`getHeadTarget(i)` /
-  `setHeadTarget(i, id)`), re-targets on its own 10-20 tick cadence, and only fires when the target
-  is within 30 blocks and in line of sight. The centre head uses the mob's normal `getTarget()`.
+* **Three heads, vanilla style.** The centre head follows the mob's look direction (`yHeadRot` /
+  `getXRot()`), which the AI aims at its target and `LivingEntity` clamps to +-75 degrees from the body;
+  the two side heads each have their own synced target id (`getHeadTarget(i)` / `setHeadTarget(i, id)`),
+  re-target on their own 10-20 tick cadence, and fall back to the body direction when they have none.
+  The side heads turn at the vanilla rates (10 degrees per tick yaw, 40 pitch) and keep their last
+  pitch when they lose a target, exactly like `WitherBoss`. Skull volleys and head
+  smoke leave the actual head bones: `getHeadPosition(i)` maps the authored pivots
+  (0, 17.25, 2.75) / (-9, 15, 3.25) / (9, 17.25, 2.5) through the phase scale and body yaw.
 * **Independent aiming.** Head yaw/pitch are computed on both sides from the synced ids (like the
   vanilla Wither), so no per-tick rotation packets are needed. `WitherStormGeoModel` captures the aim
   into a GeckoLib `DataTicket`, and the renderer rotates the `head1`/`head2`/`head3` bones on top of
@@ -182,12 +198,18 @@ The storm follows the vanilla Wither's combat loop:
   points around the storm, exactly like the vanilla Wither.
 * **Spawn sequence.** One third health on spawn, 220 ticks of invulnerability while healing 10 HP
   every 10 ticks, then the blast power 7 detonation. While materialising the storm swaps to the blue
-  "wither armour" texture (solid for the first 140 ticks, then flickering every 5 ticks) and grows
+  "wither armour" texture (solid for the first 140 ticks, then flickering every 5 ticks; the 4 frame
+  command block loop is baked into that variant too, so the chest keeps pulsing) and grows
   from 75% to full size, exactly like the vanilla Wither. Like the vanilla Wither it is completely
   inert during that window: a priority 0 "do nothing" goal claims the move/jump/look flags, the chase
   logic in `aiStep` is skipped and `fireSkull` refuses to run, so it cannot move or attack.
 
 ![Materialising with the blue wither armour](docs/preview-spawn-armor.png)
+
+* **Energy armour.** At or below half health the storm is "powered", so it gets the vanilla wither's
+  `WitherArmorLayer` treatment: the model is re-rendered with a `RenderTypes.energySwirl` pass over
+  `wither_storm_armor.png` (a 2x upscale of vanilla's `wither_armor.png`, see
+  `tools/energy_armor_texture.py`), producing crackling energy plates that scroll across the body.
 * **Undead traits.** `isInvertedHealAndHarm()` so instant health hurts it, immunity to every status
   effect, and the entity type is appended to the vanilla `#minecraft:undead` tag so Smite works.
 * **Loot.** Drops a Nether Star with the extended lifetime, like the vanilla Wither.

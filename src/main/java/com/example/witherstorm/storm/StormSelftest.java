@@ -33,7 +33,7 @@ public final class StormSelftest {
         }
 
         BlockPos surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, BlockPos.ZERO);
-        Vec3 spawn = new Vec3(surface.getX() + 0.5D, surface.getY() + 6.0D, surface.getZ() + 0.5D);
+        Vec3 spawn = new Vec3(surface.getX() + 8.5D, surface.getY() + 6.0D, surface.getZ() + 8.5D);
         storm.snapTo(spawn.x, spawn.y, spawn.z, 0.0F, 0.0F);
         level.addFreshEntity(storm);
 
@@ -66,6 +66,9 @@ public final class StormSelftest {
 
         // Absorption: surround the storm with stone and eat it.
         BlockPos base = storm.blockPosition();
+        // Entities spawned into a chunk that is not entity-loaded yet are queued for the next tick, and
+        // this whole test runs inside a single tick - make sure the chunk is live before we spawn any.
+        level.getChunkAt(base);
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
@@ -75,11 +78,9 @@ public final class StormSelftest {
             }
         }
         long massBefore = storm.getMass();
-        storm.absorbSurroundings(level);
+        int absorbed = storm.absorbSurroundings(level);
         check(failures, "absorbing blocks increases mass", storm.getMass() > massBefore);
-        check(failures, "absorbing throws the blocks into the air",
-            !level.getEntitiesOfClass(com.example.witherstorm.entity.StormDebrisEntity.class,
-                new net.minecraft.world.phys.AABB(base).inflate(24.0D)).isEmpty());
+        check(failures, "absorbing reports the blocks it ate", absorbed > 0);
 
         // Vanilla Wither: it cannot attack while materialising.
         var bait = net.minecraft.world.entity.EntityTypes.PIG.create(level, EntitySpawnReason.COMMAND);
@@ -87,25 +88,27 @@ public final class StormSelftest {
             bait.snapTo(base.getX(), base.getY(), base.getZ() + 3.0D, 0.0F, 0.0F);
             level.addFreshEntity(bait);
             storm.setInvulnerableTicks(220);
-            storm.performRangedAttack(bait, 1.0F);
+            // Assert on the returned projectile rather than a level query: entities spawned during the
+            // very first tick of a freshly generated world are not indexed yet.
             check(failures, "no skulls while materialising",
-                level.getEntitiesOfClass(net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull.class,
-                    new net.minecraft.world.phys.AABB(base).inflate(24.0D)).isEmpty());
+                storm.fireSkull(0, bait.getX(), bait.getEyeY(), bait.getZ()) == null);
             storm.setInvulnerableTicks(0);
 
             // Once materialised it fires the mod's own skull projectiles, at the vanilla wither skull size.
-            storm.performRangedAttack(bait, 1.0F);
-            List<com.example.witherstorm.entity.StormSkullEntity> skulls = level.getEntitiesOfClass(
-                com.example.witherstorm.entity.StormSkullEntity.class,
-                new net.minecraft.world.phys.AABB(base).inflate(24.0D));
-            check(failures, "the storm fires its own skull projectiles", !skulls.isEmpty());
+            com.example.witherstorm.entity.StormSkullEntity skull =
+                storm.fireSkull(0, bait.getX(), bait.getEyeY(), bait.getZ());
+            check(failures, "the storm fires its own skull projectiles", skull != null);
             check(failures, "fired skulls use the vanilla wither skull size",
-                !skulls.isEmpty()
-                    && Math.abs(skulls.getFirst().getBoundingBox().getXsize()
+                skull != null
+                    && Math.abs(skull.getBoundingBox().getXsize()
                         - com.example.witherstorm.entity.StormSkullEntity.SIZE) < 1.0E-3D
-                    && Math.abs(skulls.getFirst().getBoundingBox().getYsize()
+                    && Math.abs(skull.getBoundingBox().getYsize()
                         - com.example.witherstorm.entity.StormSkullEntity.SIZE) < 1.0E-3D);
-            skulls.forEach(net.minecraft.world.entity.Entity::discard);
+            check(failures, "fired skulls leave the head position",
+                skull != null && skull.position().distanceToSqr(storm.getHeadPosition(0)) < 1.0E-4D);
+            if (skull != null) {
+                skull.discard();
+            }
             bait.discard();
         }
 

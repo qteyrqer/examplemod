@@ -56,12 +56,17 @@ public final class WitherStormMod {
         if (!Boolean.getBoolean("witherstorm.selftest")) {
             return;
         }
-        boolean ok = com.example.witherstorm.storm.StormSelftest.run(
-            event.getServer().overworld(),
-            line -> LOGGER.info("[selftest] {}", line)
-        );
-        LOGGER.info("[selftest] result: {}", ok ? "PASS" : "FAIL");
-        event.getServer().halt(false);
+        // Run on the first server tick rather than inside the startup event: chunks and their entity
+        // sections are only fully live once the server is ticking, and the test spawns entities and
+        // immediately queries them.
+        event.getServer().execute(() -> {
+            boolean ok = com.example.witherstorm.storm.StormSelftest.run(
+                event.getServer().overworld(),
+                line -> LOGGER.info("[selftest] {}", line)
+            );
+            LOGGER.info("[selftest] result: {}", ok ? "PASS" : "FAIL");
+            event.getServer().halt(false);
+        });
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
